@@ -81,12 +81,16 @@ Item {
                 // space below it (i.e. within its own fillHeight wrapper)
                 // still visibly reads as "pushed down" relative to the bar
                 // as a whole -- confirmed by the user ("more space above").
-                // Center against the whole column's height instead; cross-
-                // level anchoring like this (to a non-parent ancestor) is
-                // fine in Qt Quick as long as both share a common ancestor,
-                // which they do here (layout -> wrapper -> this item).
+                // Center against the whole column's height instead. Can't
+                // use anchors.verticalCenter for this -- Qt Quick's anchor
+                // system only allows anchoring to a sibling or the direct
+                // parent, and layout is this item's *grandparent* (parent is
+                // wrapper), so that anchor silently no-ops (confirmed live:
+                // it landed right back at the default position, "just below
+                // the workspace indicators"). A plain y binding has no such
+                // restriction -- it just reads layout's live height.
                 anchors.horizontalCenter: parent.horizontalCenter
-                anchors.verticalCenter: layout.verticalCenter
+                y: layout.height / 2 - height / 2 - (parent ? parent.y : 0)
             }
         }
 
