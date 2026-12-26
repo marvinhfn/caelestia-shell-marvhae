@@ -32,10 +32,19 @@ Item {
     implicitWidth: layout.implicitWidth
     implicitHeight: layout.implicitHeight
 
+    // m3surface (not m3surfaceContainer, which is the workspace-pill's own
+    // lighter background) to match the real shell's background colour —
+    // see ContentWindow.qml's `surfaceColour`. Rounded only on the left edge
+    // (the one facing the desktop/windows, where the real left bar's "blob"
+    // background organically curves into the main content) using the same
+    // Config.border.rounding the blob itself uses, approximating that
+    // transition with a plain rounded corner rather than the shader-based
+    // blob system (see the design doc's disclosed gaps for why).
     StyledRect {
         anchors.fill: parent
-        color: Colours.tPalette.m3surfaceContainer
-        radius: Tokens.rounding.normal
+        color: Colours.tPalette.m3surface
+        topLeftRadius: Config.border.rounding
+        bottomLeftRadius: Config.border.rounding
     }
 
     ColumnLayout {

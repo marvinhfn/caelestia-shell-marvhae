@@ -19,6 +19,16 @@ ClipRect {
     readonly property HyprlandMonitor monitor: Hypr.monitorFor(screen)
     readonly property bool onSpecial: monitor?.lastIpcObject.specialWorkspace?.name !== ""
     readonly property int activeWsId: monitor.activeWorkspace?.id ?? 1
+
+    // HyprSplitMon fakes two independently-switchable halves entirely within
+    // one real workspace on DP-3 (see ~/HyprSplitMon) — Hyprland itself never
+    // sees a workspace id other than that one for either half while split is
+    // engaged, so the normal real-workspace rendering below would show one
+    // static, misleading group regardless of which HyprSplitMon profile is
+    // actually active. Only swap in the profile-strip rendering for that
+    // exact case; everything else (every other monitor, DP-3 unsplit, DP-3
+    // on any other real workspace) renders completely normally, unchanged.
+    readonly property bool dp3SplitSubstitute: HyprSplitMon.splitActiveFor(monitor)
     readonly property int activeWsIdx: workspaceIndex(activeWsId)
     readonly property int shown: Math.max(1, Config.bar.workspaces.shown)
 
@@ -66,16 +76,32 @@ ClipRect {
     }
 
     implicitWidth: Tokens.sizes.bar.innerWidth
-    implicitHeight: workspaces.layoutHeight + workspaces.anchors.margins * 2
+    implicitHeight: root.dp3SplitSubstitute ? (dp3Left.item?.implicitHeight ?? Tokens.sizes.bar.innerWidth) : workspaces.layoutHeight + workspaces.anchors.margins * 2
 
-    color: Colours.tPalette.m3surfaceContainer
+    // Dp3ProfileStrip is itself a ClipRect with its own pill background —
+    // avoid nesting two rounded backgrounds when it's substituted in below.
+    color: root.dp3SplitSubstitute ? "transparent" : Colours.tPalette.m3surfaceContainer
     radius: Tokens.rounding.full
+
+    Loader {
+        id: dp3Left
+
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.top: parent.top
+        active: root.dp3SplitSubstitute
+        visible: active
+
+        sourceComponent: Dp3ProfileStrip {
+            region: 0
+            activeProfile: HyprSplitMon.leftProfile
+        }
+    }
 
     Item {
         anchors.fill: parent
         scale: root.onSpecial ? 0.8 : 1
         opacity: root.onSpecial ? 0.5 : 1
-        visible: !root.fullscreen
+        visible: !root.fullscreen && !root.dp3SplitSubstitute
 
         layer.enabled: root.blur > 0
         layer.effect: MultiEffect {

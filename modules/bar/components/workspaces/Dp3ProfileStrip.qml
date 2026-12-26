@@ -1,15 +1,23 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Layouts
+import Quickshell
+import Caelestia
+import Caelestia.Components
 import Caelestia.Config
+import qs.components
+import qs.services
 
-// One DP-3 half's page of HyprSplitMon profiles — mirrors Workspaces.qml's
-// own paging exactly: `Config.bar.workspaces.shown` profiles visible at
-// once, sliding to whichever page contains the active one (real workspaces
-// there are 1-indexed, so its groupOffset subtracts/adds 1; profiles here
-// are 0-indexed, so that offset-by-one simply isn't needed).
-ColumnLayout {
+// One DP-3 half's page of HyprSplitMon profiles — a structural port of
+// Workspaces.qml itself (same ClipRect background, LazyListView, OccupiedBg/
+// ActiveIndicator treatment, click-to-switch), keyed by HyprSplitMon profile
+// number instead of real Hyprland workspace id, since neither this component
+// nor its two halves exist as real workspaces Hyprland itself knows about.
+// Pages `Config.bar.workspaces.shown` profiles at a time, sliding to whichever
+// group contains the active one — the same math Workspaces.qml uses for
+// `groupOffset`, just without the real-workspace version's 1-indexed
+// adjustment (profiles are 0-9, workspaces are 1-N).
+ClipRect {
     id: root
 
     required property int region
@@ -17,20 +25,92 @@ ColumnLayout {
 
     readonly property int shown: Math.max(1, Math.min(10, Config.bar.workspaces.shown))
     readonly property int groupOffset: Math.floor(activeProfile / shown) * shown
+    readonly property int activeIdx: activeProfile - groupOffset
 
-    spacing: Tokens.spacing.extraSmall
+    readonly property var slots: {
+        CUtils.dependency(profiles.itemsDirty);
+        return Array.from({
+            length: shown
+        }, (_, i) => profiles.itemAtIndex(i));
+    }
 
-    Repeater {
-        model: root.shown
+    implicitWidth: Tokens.sizes.bar.innerWidth
+    implicitHeight: profiles.layoutHeight + profiles.anchors.margins * 2
+
+    color: Colours.tPalette.m3surfaceContainer
+    radius: Tokens.rounding.full
+
+    Loader {
+        asynchronous: true
+        opacity: Config.bar.workspaces.occupiedBg ? 1 : 0
+        active: opacity > 0
+
+        anchors.fill: parent
+        anchors.margins: Tokens.padding.extraSmall
+
+        sourceComponent: Dp3OccupiedBg {
+            workspaces: root.slots
+            wsSpacing: profiles.spacing
+        }
+
+        Behavior on opacity {
+            Anim {
+                type: Anim.DefaultEffects
+            }
+        }
+    }
+
+    LazyListView {
+        id: profiles
+
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.margins: Tokens.padding.extraSmall
+        implicitHeight: contentHeight
+
+        spacing: Tokens.spacing.extraSmall
+        removeDuration: Tokens.anim.durations.expressiveDefaultEffects
+
+        model: ScriptModel {
+            values: Array.from({
+                length: root.shown
+            }, (_, i) => i)
+        }
 
         delegate: Dp3ProfileSlot {
-            required property int index
-
-            Layout.alignment: Qt.AlignHCenter
-
             region: root.region
             profileNum: root.groupOffset + index
             activeProfile: root.activeProfile
         }
+    }
+
+    Loader {
+        asynchronous: true
+        anchors.left: profiles.left
+        anchors.right: profiles.right
+        active: Config.bar.workspaces.activeIndicator
+
+        sourceComponent: Dp3ActiveIndicator {
+            activeWs: {
+                CUtils.dependency(profiles.itemsDirty);
+                return profiles.itemAtIndex(root.activeIdx);
+            }
+            mask: profiles
+        }
+    }
+
+    MouseArea {
+        anchors.fill: profiles
+        onClicked: event => {
+            const slot = profiles.itemAt(event.x, event.y) as Dp3ProfileSlot;
+            if (!slot)
+                return;
+            Hypr.dispatch(`splitmon:workspace ${slot.profileNum}`);
+        }
+    }
+
+    Behavior on implicitHeight {
+        Anim {}
     }
 }
