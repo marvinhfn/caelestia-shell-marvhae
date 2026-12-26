@@ -75,12 +75,22 @@ Item {
                 objectName: "dp3RightActiveWindow"
                 bar: layout
                 monitor: Brightness.getMonitorForScreen(root.screen)
+
+                // The workspace strip above occupies real space near the top
+                // regardless, so centering this only within the leftover
+                // space below it (i.e. within its own fillHeight wrapper)
+                // still visibly reads as "pushed down" relative to the bar
+                // as a whole -- confirmed by the user ("more space above").
+                // Center against the whole column's height instead; cross-
+                // level anchoring like this (to a non-parent ancestor) is
+                // fine in Qt Quick as long as both share a common ancestor,
+                // which they do here (layout -> wrapper -> this item).
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.verticalCenter: layout.verticalCenter
             }
         }
 
         component EntryWrapper: Item {
-            id: wrapper
-
             required property string kind
             default property Item item
             readonly property string entryId: kind
@@ -91,16 +101,6 @@ Item {
             implicitHeight: item?.implicitHeight ?? 0
 
             children: item
-
-            // The activeWindow entry below sets Layout.fillHeight, which
-            // stretches this wrapper taller than its own implicitHeight --
-            // but a plain Item doesn't reposition children to compensate,
-            // so item would otherwise stay pinned to the wrapper's top edge
-            // instead of sitting in the middle of the available space.
-            Component.onCompleted: {
-                if (item)
-                    item.anchors.centerIn = wrapper;
-            }
         }
     }
 }
