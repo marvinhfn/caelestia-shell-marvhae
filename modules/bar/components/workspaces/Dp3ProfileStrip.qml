@@ -106,7 +106,15 @@ ClipRect {
             const slot = profiles.itemAt(event.x, event.y) as Dp3ProfileSlot;
             if (!slot)
                 return;
-            Hypr.dispatch(`splitmon:workspace ${slot.profileNum}`);
+            // The dispatcher subtracts 1 before using the number (it's
+            // written to match the 1-indexed $mainMod+digit keybinds, where
+            // "1" means internal profile 0) -- profileNum is already that
+            // internal 0-indexed value, so it needs +1 here, confirmed live
+            // via `hyprctl dispatch "splitmon:workspace N"` against the
+            // actual state file: without this, clicking slot 0 did nothing
+            // (profile -1 is rejected) and every other slot landed one
+            // profile short of the one actually clicked.
+            Hypr.dispatch(`splitmon:workspace ${slot.profileNum + 1}`);
         }
     }
 
