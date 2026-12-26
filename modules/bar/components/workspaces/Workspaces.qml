@@ -19,6 +19,16 @@ ClipRect {
     readonly property HyprlandMonitor monitor: Hypr.monitorFor(screen)
     readonly property bool onSpecial: monitor?.lastIpcObject.specialWorkspace?.name !== ""
     readonly property int activeWsId: monitor.activeWorkspace?.id ?? 1
+
+    // HyprSplitMon fakes two independently-switchable halves entirely within
+    // real workspace 31 on DP-3 (see ~/HyprSplitMon) — Hyprland itself never
+    // sees a workspace id other than 31 for either half while split is
+    // engaged, so the normal real-workspace rendering below would show one
+    // static, misleading group regardless of which HyprSplitMon profile is
+    // actually active. Only swap in the profile-badge rendering for that
+    // exact case; everything else (every other monitor, DP-3 unsplit, DP-3
+    // on any other real workspace) renders completely normally, unchanged.
+    readonly property bool dp3SplitSubstitute: screen.name === "DP-3" && activeWsId === 31 && (monitor?.lastIpcObject.width ?? 0) >= 5120
     readonly property int activeWsIdx: workspaceIndex(activeWsId)
     readonly property int shown: Math.max(1, Config.bar.workspaces.shown)
 
@@ -66,16 +76,27 @@ ClipRect {
     }
 
     implicitWidth: Tokens.sizes.bar.innerWidth
-    implicitHeight: workspaces.layoutHeight + workspaces.anchors.margins * 2
+    implicitHeight: root.dp3SplitSubstitute ? Tokens.sizes.bar.innerWidth : workspaces.layoutHeight + workspaces.anchors.margins * 2
 
     color: Colours.tPalette.m3surfaceContainer
     radius: Tokens.rounding.full
+
+    Loader {
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.top: parent.top
+        active: root.dp3SplitSubstitute
+        visible: active
+
+        sourceComponent: SplitMonBadge {
+            profile: HyprSplitMon.leftProfile
+        }
+    }
 
     Item {
         anchors.fill: parent
         scale: root.onSpecial ? 0.8 : 1
         opacity: root.onSpecial ? 0.5 : 1
-        visible: !root.fullscreen
+        visible: !root.fullscreen && !root.dp3SplitSubstitute
 
         layer.enabled: root.blur > 0
         layer.effect: MultiEffect {
