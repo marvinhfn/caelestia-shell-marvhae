@@ -271,6 +271,27 @@ StyledWindow {
         borderThickness: root.borderLayoutThickness
         fullscreen: root.hasFullscreen
 
+        // Declared before Panels/BarWrapper below so it sits *under* them in
+        // QML's default sibling stacking order (later-declared = on top).
+        // Unlike the real left bar, this one's screen position (DP-3's real
+        // right edge) can genuinely overlap popups that are meant to float
+        // above it -- e.g. the notification centre, which opens in the
+        // bottom-right corner -- so it needs to lose that stacking fight,
+        // where the left bar never had to because nothing else overlaps it.
+        Dp3RightBarWrapper {
+            id: dp3RightBar
+
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            anchors.right: parent.right
+
+            screen: root.screen
+            screenState: root.screenState
+            popouts: panels.popouts
+
+            fullscreen: root.hasFullscreen
+        }
+
         Panels {
             id: panels
 
@@ -313,24 +334,6 @@ StyledWindow {
 
             anchors.top: parent.top
             anchors.bottom: parent.bottom
-
-            screen: root.screen
-            screenState: root.screenState
-            popouts: panels.popouts
-
-            fullscreen: root.hasFullscreen
-        }
-
-        // HyprSplitMon's right half has no counterpart in the real bar above
-        // (which only ever reflects real Hyprland workspaces, and the right
-        // half isn't one) — a second bar at DP-3's real right edge is the
-        // right half's own indicator, exactly mirroring the left one.
-        Dp3RightBarWrapper {
-            id: dp3RightBar
-
-            anchors.top: parent.top
-            anchors.bottom: parent.bottom
-            anchors.right: parent.right
 
             screen: root.screen
             screenState: root.screenState

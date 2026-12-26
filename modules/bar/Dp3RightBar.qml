@@ -34,17 +34,15 @@ Item {
 
     // m3surface (not m3surfaceContainer, which is the workspace-pill's own
     // lighter background) to match the real shell's background colour —
-    // see ContentWindow.qml's `surfaceColour`. Rounded only on the left edge
-    // (the one facing the desktop/windows, where the real left bar's "blob"
-    // background organically curves into the main content) using the same
-    // Config.border.rounding the blob itself uses, approximating that
-    // transition with a plain rounded corner rather than the shader-based
-    // blob system (see the design doc's disclosed gaps for why).
+    // see ContentWindow.qml's `surfaceColour`. Rounded on the edge facing
+    // the physical screen boundary (this bar's own right edge), not the
+    // desktop-facing edge — confirmed against the real bar's look: the
+    // curve sits on the outer/screen side, not the inner/content side.
     StyledRect {
         anchors.fill: parent
         color: Colours.tPalette.m3surface
-        topLeftRadius: Config.border.rounding
-        bottomLeftRadius: Config.border.rounding
+        topRightRadius: Config.border.rounding
+        bottomRightRadius: Config.border.rounding
     }
 
     ColumnLayout {
@@ -81,6 +79,8 @@ Item {
         }
 
         component EntryWrapper: Item {
+            id: wrapper
+
             required property string kind
             default property Item item
             readonly property string entryId: kind
@@ -91,6 +91,16 @@ Item {
             implicitHeight: item?.implicitHeight ?? 0
 
             children: item
+
+            // The activeWindow entry below sets Layout.fillHeight, which
+            // stretches this wrapper taller than its own implicitHeight --
+            // but a plain Item doesn't reposition children to compensate,
+            // so item would otherwise stay pinned to the wrapper's top edge
+            // instead of sitting in the middle of the available space.
+            Component.onCompleted: {
+                if (item)
+                    item.anchors.centerIn = wrapper;
+            }
         }
     }
 }
