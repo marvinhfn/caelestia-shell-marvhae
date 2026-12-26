@@ -119,6 +119,7 @@ StyledWindow {
         bar: bar
         panels: panels
         win: root
+        rightBar: dp3RightBar
     }
 
     HyprlandFocusGrab {

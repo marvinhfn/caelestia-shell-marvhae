@@ -11,13 +11,23 @@ Region {
     required property Bar.BarWrapper bar
     required property Panels panels
     required property var win
+    // Only set for DP-3 while HyprSplitMon's split is engaged -- null
+    // everywhere else, matching Exclusions.qml's rightBar property. Without
+    // this, the accepted-input region's right edge stopped at the generic
+    // clampedThickness sliver (the normal no-right-bar border reserve), so
+    // every click anywhere on the right bar fell through this window
+    // entirely to whatever real window sits underneath it on the desktop --
+    // confirmed live: neither the workspace strip nor ActiveWindow reacted
+    // to any click at all, consistent with input never reaching Quickshell.
+    property Bar.Dp3RightBarWrapper rightBar: null
 
     readonly property real borderThickness: win.contentItem.Config.border.thickness
     readonly property real clampedThickness: win.contentItem.Config.border.clampedThickness
+    readonly property real rightThickness: rightBar ? rightBar.clampedWidth : clampedThickness
 
     x: bar.clampedWidth + win.dragMaskPadding
     y: clampedThickness + win.dragMaskPadding
-    width: win.width - bar.clampedWidth - clampedThickness - win.dragMaskPadding * 2
+    width: win.width - bar.clampedWidth - rightThickness - win.dragMaskPadding * 2
     height: win.height - clampedThickness * 2 - win.dragMaskPadding * 2
     intersection: Intersection.Xor
 
