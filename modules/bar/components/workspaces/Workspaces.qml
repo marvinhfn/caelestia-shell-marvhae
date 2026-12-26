@@ -76,19 +76,22 @@ ClipRect {
     }
 
     implicitWidth: Tokens.sizes.bar.innerWidth
-    implicitHeight: root.dp3SplitSubstitute ? Tokens.sizes.bar.innerWidth : workspaces.layoutHeight + workspaces.anchors.margins * 2
+    implicitHeight: root.dp3SplitSubstitute ? (dp3Left.item?.implicitHeight ?? Tokens.sizes.bar.innerWidth) : workspaces.layoutHeight + workspaces.anchors.margins * 2
 
     color: Colours.tPalette.m3surfaceContainer
     radius: Tokens.rounding.full
 
     Loader {
+        id: dp3Left
+
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         active: root.dp3SplitSubstitute
         visible: active
 
-        sourceComponent: Dp3ProfileIndicator {
-            profile: HyprSplitMon.leftProfile
+        sourceComponent: Dp3HalfWorkspace {
+            monitor: root.monitor
+            side: "left"
         }
     }
 

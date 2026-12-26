@@ -36,6 +36,29 @@ Singleton {
         return (monitor.activeWorkspace?.id ?? -1) === managedWsId && (monitor.lastIpcObject.width ?? 0) >= splitWidth;
     }
 
+    // HyprSplitMon doesn't expose which half a window belongs to anywhere —
+    // but it doesn't need to: it positions every window with real on-screen
+    // coordinates, so "which half" is directly recoverable from where a
+    // window's center actually sits relative to the monitor's own midpoint.
+    // Hidden windows (the other, currently-inactive profile's windows,
+    // still nominally on this same real workspace) are excluded the same
+    // way the plugin itself treats them — not currently shown.
+    function toplevelsForSide(monitor: HyprlandMonitor, side: string): list<var> {
+        if (!monitor)
+            return [];
+
+        const midX = monitor.lastIpcObject.x + monitor.lastIpcObject.width / 2;
+
+        return Hypr.toplevelsForWs(managedWsId).filter(t => {
+            const ipc = t.lastIpcObject;
+            if (!ipc || ipc.hidden)
+                return false;
+
+            const centerX = ipc.at[0] + ipc.size[0] / 2;
+            return side === "left" ? centerX < midX : centerX >= midX;
+        });
+    }
+
     function parse(contents: string): void {
         let left = 0;
         let right = 0;
