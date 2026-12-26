@@ -12,12 +12,12 @@ import qs.components
 import qs.components.containers
 import qs.services
 import qs.modules.bar
-import qs.modules.bar.components.workspaces
 
 StyledWindow {
     id: root
 
     readonly property alias bar: bar
+    readonly property alias dp3RightBar: dp3RightBar
     readonly property alias interactionWrapper: interactions
 
     readonly property ScreenState screenState: ShellState.forScreen(screen)
@@ -312,24 +312,20 @@ StyledWindow {
 
         // HyprSplitMon's right half has no counterpart in the real bar above
         // (which only ever reflects real Hyprland workspaces, and the right
-        // half isn't one) — a standalone badge at the physical midpoint of
-        // DP-3 is the right half's only on-screen indicator. Positioned here
-        // rather than inside BarWrapper because BarWrapper clips its
-        // children to its own (narrow, collapsible) width; this window
-        // itself spans the full monitor, so x is in full-screen coordinates.
-        Loader {
-            readonly property HyprlandMonitor dp3Monitor: Hypr.monitorFor(root.screen)
-            readonly property bool dp3SplitActive: root.screen.name === "DP-3" && (dp3Monitor?.activeWorkspace?.id ?? 1) === 31 && (dp3Monitor?.lastIpcObject.width ?? 0) >= 5120
+        // half isn't one) — a second bar at DP-3's real right edge is the
+        // right half's own indicator, exactly mirroring the left one.
+        Dp3RightBarWrapper {
+            id: dp3RightBar
 
-            x: root.screen.width / 2
-            y: Config.border.thickness
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            anchors.right: parent.right
 
-            active: dp3SplitActive
-            visible: active
+            screen: root.screen
+            screenState: root.screenState
+            popouts: panels.popouts
 
-            sourceComponent: SplitMonBadge {
-                profile: HyprSplitMon.rightProfile
-            }
+            fullscreen: root.hasFullscreen
         }
     }
 

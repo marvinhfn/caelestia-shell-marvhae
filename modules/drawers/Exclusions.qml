@@ -11,6 +11,9 @@ Scope {
 
     required property ShellScreen screen
     required property Bar.BarWrapper bar
+    // Only set for DP-3 while HyprSplitMon's split is engaged — null on
+    // every other screen, and null on DP-3 the rest of the time too.
+    property Bar.Dp3RightBarWrapper rightBar: null
 
     ExclusionZone {
         anchors.left: true
@@ -23,6 +26,7 @@ Scope {
 
     ExclusionZone {
         anchors.right: true
+        exclusiveZone: root.rightBar ? root.rightBar.exclusiveZone : contentItem.Config.border.thickness
     }
 
     ExclusionZone {

@@ -21,14 +21,14 @@ ClipRect {
     readonly property int activeWsId: monitor.activeWorkspace?.id ?? 1
 
     // HyprSplitMon fakes two independently-switchable halves entirely within
-    // real workspace 31 on DP-3 (see ~/HyprSplitMon) — Hyprland itself never
-    // sees a workspace id other than 31 for either half while split is
+    // one real workspace on DP-3 (see ~/HyprSplitMon) — Hyprland itself never
+    // sees a workspace id other than that one for either half while split is
     // engaged, so the normal real-workspace rendering below would show one
     // static, misleading group regardless of which HyprSplitMon profile is
-    // actually active. Only swap in the profile-badge rendering for that
+    // actually active. Only swap in the profile-indicator rendering for that
     // exact case; everything else (every other monitor, DP-3 unsplit, DP-3
     // on any other real workspace) renders completely normally, unchanged.
-    readonly property bool dp3SplitSubstitute: screen.name === "DP-3" && activeWsId === 31 && (monitor?.lastIpcObject.width ?? 0) >= 5120
+    readonly property bool dp3SplitSubstitute: HyprSplitMon.splitActiveFor(monitor)
     readonly property int activeWsIdx: workspaceIndex(activeWsId)
     readonly property int shown: Math.max(1, Config.bar.workspaces.shown)
 
@@ -87,7 +87,7 @@ ClipRect {
         active: root.dp3SplitSubstitute
         visible: active
 
-        sourceComponent: SplitMonBadge {
+        sourceComponent: Dp3ProfileIndicator {
             profile: HyprSplitMon.leftProfile
         }
     }
