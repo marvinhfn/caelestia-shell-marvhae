@@ -4,22 +4,24 @@ import QtQuick
 import QtQuick.Layouts
 import Caelestia.Config
 
-// All 10 of one DP-3 half's HyprSplitMon profiles, shown as a fixed strip —
-// mirrors Config.bar.workspaces.showUnoccupied's "always show every slot"
-// behavior (placeholders for unoccupied, icons for occupied, active one
-// highlighted), since that's the actual parity target: this region has no
-// concept of "doesn't exist yet" the way a real workspace does — all 10
-// profiles are always real, just empty or not.
+// One DP-3 half's page of HyprSplitMon profiles — mirrors Workspaces.qml's
+// own paging exactly: `Config.bar.workspaces.shown` profiles visible at
+// once, sliding to whichever page contains the active one (real workspaces
+// there are 1-indexed, so its groupOffset subtracts/adds 1; profiles here
+// are 0-indexed, so that offset-by-one simply isn't needed).
 ColumnLayout {
     id: root
 
     required property int region
     required property int activeProfile
 
+    readonly property int shown: Math.max(1, Math.min(10, Config.bar.workspaces.shown))
+    readonly property int groupOffset: Math.floor(activeProfile / shown) * shown
+
     spacing: Tokens.spacing.extraSmall
 
     Repeater {
-        model: 10
+        model: root.shown
 
         delegate: Dp3ProfileSlot {
             required property int index
@@ -27,7 +29,7 @@ ColumnLayout {
             Layout.alignment: Qt.AlignHCenter
 
             region: root.region
-            profileNum: index
+            profileNum: root.groupOffset + index
             activeProfile: root.activeProfile
         }
     }
