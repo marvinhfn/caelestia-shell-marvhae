@@ -89,9 +89,9 @@ ClipRect {
         active: root.dp3SplitSubstitute
         visible: active
 
-        sourceComponent: Dp3HalfWorkspace {
-            monitor: root.monitor
-            side: "left"
+        sourceComponent: Dp3ProfileStrip {
+            region: 0
+            activeProfile: HyprSplitMon.leftProfile
         }
     }
 

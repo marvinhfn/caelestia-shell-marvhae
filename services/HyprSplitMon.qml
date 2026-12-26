@@ -5,11 +5,12 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
 
-// Exposes the HyprSplitMon Hyprland plugin's persisted per-half profile
-// state (~/.cache/hyprsplitmon/state, written by the plugin on every
-// profile switch) so the bar can show DP-3's real active profile instead
-// of Hyprland's own workspace id, which stays fixed at 31 for both halves
-// while HyprSplitMon's split is engaged.
+// Exposes the HyprSplitMon Hyprland plugin's persisted state — which
+// profile (0-9) is active per half (~/.cache/hyprsplitmon/state) and which
+// window is assigned to which (region, profile) slot
+// (~/.cache/hyprsplitmon/windows) — so the bar can show DP-3's real,
+// per-half workspace state instead of Hyprland's own workspace id, which
+// stays fixed at 31 for both halves while HyprSplitMon's split is engaged.
 Singleton {
     id: root
 
@@ -25,6 +26,15 @@ Singleton {
     property int leftProfile: 0
     property int rightProfile: 0
 
+    // windowMap[region][profile] = [address, ...] — which windows (by the
+    // same hex address hyprctl/Quickshell both use) HyprSplitMon currently
+    // has assigned to each of the 20 (region, profile) slots. Written by the
+    // plugin on every recalculate(), so it's always as fresh as the last
+    // meaningful change (window open/close/move/profile switch).
+    property var windowMap: [[[], [], [], [], [], [], [], [], [], []], [[], [], [], [], [], [], [], [], [], []]]
+
+    readonly property string windowMapPath: `${Quickshell.env("XDG_CACHE_HOME") || `${Quickshell.env("HOME")}/.cache`}/hyprsplitmon/windows`
+
     // True only when `monitor` is genuinely showing HyprSplitMon's two
     // independent halves right now — every other case (any other monitor,
     // DP-3 unsplit, DP-3 on any real workspace other than 31) must render
@@ -36,27 +46,39 @@ Singleton {
         return (monitor.activeWorkspace?.id ?? -1) === managedWsId && (monitor.lastIpcObject.width ?? 0) >= splitWidth;
     }
 
-    // HyprSplitMon doesn't expose which half a window belongs to anywhere —
-    // but it doesn't need to: it positions every window with real on-screen
-    // coordinates, so "which half" is directly recoverable from where a
-    // window's center actually sits relative to the monitor's own midpoint.
-    // Hidden windows (the other, currently-inactive profile's windows,
-    // still nominally on this same real workspace) are excluded the same
-    // way the plugin itself treats them — not currently shown.
-    function toplevelsForSide(monitor: HyprlandMonitor, side: string): list<var> {
-        if (!monitor)
+    // The real HyprlandToplevel objects HyprSplitMon has assigned to one
+    // (region, profile) slot — matched by address against windowMap, not
+    // guessed. A stale address (window closed since the map was last
+    // written) simply finds nothing and is skipped.
+    function toplevelsForProfile(region: int, profile: int): list<var> {
+        if (region < 0 || region > 1 || profile < 0 || profile > 9)
             return [];
 
-        const midX = monitor.lastIpcObject.x + monitor.lastIpcObject.width / 2;
+        const addresses = windowMap[region][profile];
+        if (!addresses || addresses.length === 0)
+            return [];
 
-        return Hypr.toplevelsForWs(managedWsId).filter(t => {
-            const ipc = t.lastIpcObject;
-            if (!ipc || ipc.hidden)
-                return false;
+        return addresses.map(addr => Hypr.toplevels.values.find(t => t.lastIpcObject.address === addr)).filter(t => t);
+    }
 
-            const centerX = ipc.at[0] + ipc.size[0] / 2;
-            return side === "left" ? centerX < midX : centerX >= midX;
-        });
+    function parseWindowMap(contents: string): void {
+        const next = [[[], [], [], [], [], [], [], [], [], []], [[], [], [], [], [], [], [], [], [], []]];
+
+        for (const line of contents.split("\n")) {
+            const parts = line.trim().split(" ");
+            if (parts.length !== 3)
+                continue;
+
+            const address = parts[0];
+            const region = parseInt(parts[1], 10);
+            const profile = parseInt(parts[2], 10);
+            if (isNaN(region) || isNaN(profile) || region < 0 || region > 1 || profile < 0 || profile > 9)
+                continue;
+
+            next[region][profile].push(address);
+        }
+
+        root.windowMap = next;
     }
 
     function parse(contents: string): void {
@@ -93,5 +115,14 @@ Singleton {
             root.leftProfile = 0;
             root.rightProfile = 0;
         }
+    }
+
+    FileView {
+        path: root.windowMapPath
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: root.parseWindowMap(text())
+        onLoadFailed: root.parseWindowMap("")
     }
 }

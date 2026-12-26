@@ -3,41 +3,46 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import M3Shapes
-import Quickshell.Hyprland
 import Caelestia.Config
 import qs.components
 import qs.services
 import qs.utils
 
-// One DP-3 half's own workspace entry: a focused-style indicator plus the
-// real app icons for whichever windows are actually on that half right
-// now — not a fake workspace id, since HyprSplitMon doesn't expose one for
-// either half (both live on the same real Hyprland workspace). Instead,
-// "which half" is recovered directly from each window's own on-screen
-// position (HyprSplitMon already places every window with real
-// coordinates), and hidden windows (the other, inactive profile, still
-// nominally on this same real workspace) are excluded — see
-// HyprSplitMon.toplevelsForSide().
+// One HyprSplitMon profile slot (0-9) for one region of DP-3 — mirrors
+// Workspace.qml's own occupied/focused/placeholder visual logic exactly
+// (same shape list, same scale/shape-by-state rules) so a profile strip
+// looks like a normal workspace strip, just keyed by HyprSplitMon profile
+// instead of real Hyprland workspace id. Real app icons for occupied slots
+// come from HyprSplitMon.toplevelsForProfile() — matched by window address,
+// not guessed — so this never fabricates occupancy.
 Item {
     id: root
 
-    required property HyprlandMonitor monitor
-    required property string side
+    required property int region
+    required property int profileNum
+    required property int activeProfile
 
-    readonly property var toplevels: HyprSplitMon.toplevelsForSide(monitor, side)
-    readonly property int profile: side === "left" ? HyprSplitMon.leftProfile : HyprSplitMon.rightProfile
+    readonly property var toplevels: HyprSplitMon.toplevelsForProfile(region, profileNum)
+    readonly property bool isOccupied: toplevels.length > 0
+    readonly property bool focused: profileNum === activeProfile
+
+    readonly property color fgColour: focused || isOccupied ? Colours.palette.m3onSurface : Colours.layer(Colours.palette.m3outlineVariant, 2)
 
     readonly property list<int> shapeList: [MaterialShape.Slanted, MaterialShape.Oval, MaterialShape.Pill, MaterialShape.Triangle, MaterialShape.Arrow, MaterialShape.Diamond, MaterialShape.Pentagon, MaterialShape.Gem, MaterialShape.VerySunny, MaterialShape.Sunny, MaterialShape.Cookie4Sided, MaterialShape.Cookie6Sided, MaterialShape.Cookie7Sided, MaterialShape.Cookie9Sided, MaterialShape.Cookie12Sided, MaterialShape.Clover4Leaf, MaterialShape.SoftBurst, MaterialShape.Ghostish]
 
-    function reshuffle(): void {
-        shape.shape = shapeList[Math.floor(Math.random() * shapeList.length)];
+    function updateShape(): void {
+        if (focused)
+            shape.shape = shapeList[Math.floor(Math.random() * shapeList.length)];
+        else
+            shape.shape = isOccupied ? MaterialShape.Square : MaterialShape.Circle;
     }
 
     implicitWidth: Tokens.sizes.bar.innerWidth
     implicitHeight: layout.implicitHeight
 
-    onProfileChanged: reshuffle()
-    Component.onCompleted: reshuffle()
+    onFocusedChanged: updateShape()
+    onIsOccupiedChanged: updateShape()
+    Component.onCompleted: updateShape()
 
     ColumnLayout {
         id: layout
@@ -52,15 +57,19 @@ Item {
 
             Layout.alignment: Qt.AlignHCenter
             implicitSize: Tokens.sizes.bar.innerWidth - Tokens.padding.small
-            scale: 2 / 3
+            scale: root.focused ? 2 / 3 : root.isOccupied ? 1 / 3 : 1 / 4
 
-            color: Colours.palette.m3onSurface
+            color: root.fgColour
 
             animationEasing: Tokens.anim.expressiveDefaultSpatial
             animationDuration: Tokens.anim.durations.expressiveDefaultSpatial * Tokens.anim.durations.scale
 
             Behavior on color {
                 CAnim {}
+            }
+
+            Behavior on scale {
+                Anim {}
             }
         }
 
@@ -77,7 +86,7 @@ Item {
                 grade: 0
                 horizontalAlignment: Text.AlignHCenter
                 text: Icons.getAppCategoryIcon(modelData.lastIpcObject.class, "terminal")
-                color: Colours.palette.m3onSurfaceVariant
+                color: root.fgColour
             }
         }
     }

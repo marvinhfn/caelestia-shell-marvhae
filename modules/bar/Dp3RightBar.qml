@@ -5,7 +5,6 @@ import "components/workspaces"
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Hyprland
 import Caelestia.Config
 import qs.components
 import qs.services
@@ -30,8 +29,6 @@ Item {
     required property BarPopouts.Wrapper popouts
     required property bool fullscreen
 
-    readonly property HyprlandMonitor monitor: Hypr.monitorFor(screen)
-
     implicitWidth: layout.implicitWidth
     implicitHeight: layout.implicitHeight
 
@@ -55,10 +52,10 @@ Item {
             kind: "workspaces"
             Layout.topMargin: layout.vPadding
 
-            Dp3HalfWorkspace {
+            Dp3ProfileStrip {
                 objectName: "dp3RightWorkspace"
-                monitor: root.monitor
-                side: "right"
+                region: 1
+                activeProfile: HyprSplitMon.rightProfile
             }
         }
 
