@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 
+import "components"
 import "components/workspaces"
 import QtQuick
 import QtQuick.Layouts
