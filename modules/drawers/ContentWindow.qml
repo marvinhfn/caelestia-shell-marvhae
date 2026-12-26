@@ -25,7 +25,18 @@ StyledWindow {
     readonly property HyprlandMonitor monitor: Hypr.monitorFor(screen)
     readonly property bool hasSpecialWorkspace: (monitor?.lastIpcObject.specialWorkspace?.name.length ?? 0) > 0
     readonly property bool hasFullscreenOnNormalWs: monitor?.activeWorkspace?.toplevels.values.some(t => t.lastIpcObject.fullscreen > 1) ?? false
+    // HyprSplitMon's pseudo-fullscreen never sets Hyprland's own real
+    // fullscreen state (see HyprSplitMon.qml's leftFullscreen/rightFullscreen
+    // doc comment), so hasFullscreenOnNormalWs alone can never see it — this
+    // is the one extra signal that makes pseudo-fullscreen collapse the bars
+    // the same way real fullscreen already does, for both halves uniformly
+    // (not wired separately per half: a deliberate simplification, see the
+    // design doc).
+    readonly property bool dp3PseudoFullscreen: HyprSplitMon.splitActiveFor(monitor) && (HyprSplitMon.leftFullscreen || HyprSplitMon.rightFullscreen)
     readonly property bool hasFullscreen: {
+        if (dp3PseudoFullscreen)
+            return true;
+
         if (hasSpecialWorkspace) {
             const specialName = monitor?.lastIpcObject.specialWorkspace?.name;
             if (!specialName)

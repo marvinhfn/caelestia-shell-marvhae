@@ -26,6 +26,19 @@ Singleton {
     property int leftProfile: 0
     property int rightProfile: 0
 
+    // HyprSplitMon's pseudo-fullscreen deliberately never sets Hyprland's own
+    // real fullscreen state (see its design spec) — it just repositions a
+    // window to cover its half, so it can keep its own size/position control
+    // instead of handing it to Hyprland's native fullscreen handling. That
+    // means `lastIpcObject.fullscreen` (what ContentWindow.qml's own
+    // `hasFullscreen` normally checks) never reflects it. These two
+    // properties are the only way the shell can know "this half is
+    // pseudo-fullscreen" and react the same way it already does for real
+    // fullscreen (collapsing its bar — see ContentWindow.qml's hasFullscreen).
+    property bool leftFullscreen: false
+    property bool rightFullscreen: false
+    readonly property string fullscreenStatePath: `${Quickshell.env("XDG_CACHE_HOME") || `${Quickshell.env("HOME")}/.cache`}/hyprsplitmon/fullscreen`
+
     // windowMap[region][profile] = [address, ...] — which windows (by the
     // same hex address hyprctl/Quickshell both use) HyprSplitMon currently
     // has assigned to each of the 20 (region, profile) slots. Written by the
@@ -105,6 +118,28 @@ Singleton {
         root.rightProfile = right;
     }
 
+    function parseFullscreenState(contents: string): void {
+        let left = false;
+        let right = false;
+
+        for (const line of contents.split("\n")) {
+            const eq = line.indexOf("=");
+            if (eq < 0)
+                continue;
+
+            const name = line.slice(0, eq);
+            const value = line.slice(eq + 1).trim() === "1";
+
+            if (name === "left")
+                left = value;
+            else if (name === "right")
+                right = value;
+        }
+
+        root.leftFullscreen = left;
+        root.rightFullscreen = right;
+    }
+
     FileView {
         path: root.statePath
         watchChanges: true
@@ -124,5 +159,17 @@ Singleton {
         onFileChanged: reload()
         onLoaded: root.parseWindowMap(text())
         onLoadFailed: root.parseWindowMap("")
+    }
+
+    FileView {
+        path: root.fullscreenStatePath
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: root.parseFullscreenState(text())
+        onLoadFailed: {
+            root.leftFullscreen = false;
+            root.rightFullscreen = false;
+        }
     }
 }
