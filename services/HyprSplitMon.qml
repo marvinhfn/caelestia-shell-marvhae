@@ -14,12 +14,16 @@ import Quickshell.Io
 Singleton {
     id: root
 
-    // The one real Hyprland workspace HyprSplitMon manages (see
-    // `workspace = 31, layout:hyprsplitmon` in hyprland.conf) and the
-    // monitor width at which it actually renders as two independent
-    // halves (see SPLIT_RESOLUTION in HyprSplitMon's own source).
-    readonly property int managedWsId: 31
+    // The resolution HyprSplitMon splits at (see SPLIT_RESOLUTION in its own
+    // source) -- matched by resolution only, not by monitor name or a fixed
+    // workspace id. The managing workspace's *number* isn't stable: it's the
+    // hyprsplit plugin's monitorIndex*10+local scheme, which shifts whenever
+    // this monitor's port changes (confirmed live: moving it from DP to
+    // HDMI for 240Hz re-enumerated it as monitor 0, turning its managed
+    // workspace from 31 into plain 1) -- see the matching comment in
+    // hyprland.conf's `workspace = ..., layout:hyprsplitmon` line.
     readonly property int splitWidth: 5120
+    readonly property int splitHeight: 1440
 
     readonly property string statePath: `${Quickshell.env("XDG_CACHE_HOME") || `${Quickshell.env("HOME")}/.cache`}/hyprsplitmon/state`
 
@@ -50,13 +54,13 @@ Singleton {
 
     // True only when `monitor` is genuinely showing HyprSplitMon's two
     // independent halves right now — every other case (any other monitor,
-    // DP-3 unsplit, DP-3 on any real workspace other than 31) must render
+    // the split monitor at its other, non-split resolution) must render
     // completely normally, so every caller of this function gets the exact
-    // same answer rather than re-deriving the same two magic numbers.
+    // same answer rather than re-deriving the same check.
     function splitActiveFor(monitor: HyprlandMonitor): bool {
         if (!monitor)
             return false;
-        return (monitor.activeWorkspace?.id ?? -1) === managedWsId && (monitor.lastIpcObject.width ?? 0) >= splitWidth;
+        return (monitor.lastIpcObject.width ?? 0) === splitWidth && (monitor.lastIpcObject.height ?? 0) === splitHeight;
     }
 
     // The real HyprlandToplevel objects HyprSplitMon has assigned to one
